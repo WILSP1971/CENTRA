@@ -1,0 +1,2 @@
+# El predictor usa solo la biblioteca estándar de Python 3.10+.
+# No hay dependencias externas que instalar.

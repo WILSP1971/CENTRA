@@ -1,0 +1,68 @@
+import unittest
+
+from baloto.algorithm import predict_groups
+
+
+def fake_draw(draw_id: int, numbers, superbalota: int, kind: str = "baloto", day: int = 1):
+    month = 1 + (draw_id % 12)
+    year = 2020 + (draw_id // 100)
+    return {
+        "id": draw_id,
+        "kind": kind,
+        "date": f"{year:04d}-{month:02d}-{day:02d}",
+        "date_label": f"{day} de mes de {year}",
+        "numbers": list(numbers),
+        "superbalota": superbalota,
+        "url": f"https://www.baloto.com/resultados-{kind}/{draw_id}",
+    }
+
+
+class PredictorTests(unittest.TestCase):
+    def setUp(self):
+        draws = []
+        for i in range(80):
+            nums = sorted(
+                {
+                    1 + (i * 3) % 43,
+                    2 + (i * 5) % 43,
+                    7 + (i * 2) % 43,
+                    11 + (i * 7) % 43,
+                    20 + (i * 11) % 23,
+                }
+            )
+            while len(nums) < 5:
+                extra = 1 + (len(nums) * 13 + i) % 43
+                if extra not in nums:
+                    nums.append(extra)
+            draws.append(
+                fake_draw(
+                    2000 + i,
+                    sorted(nums[:5]),
+                    1 + (i % 16),
+                    "baloto" if i % 2 == 0 else "revancha",
+                )
+            )
+        self.draws = draws
+
+    def test_five_valid_unique_groups(self):
+        result = predict_groups(self.draws, kind="baloto")
+        self.assertEqual(len(result["groups"]), 5)
+        combos = set()
+        for group in result["groups"]:
+            numbers = group["numbers"]
+            self.assertEqual(len(numbers), 5)
+            self.assertEqual(len(set(numbers)), 5)
+            self.assertTrue(all(1 <= n <= 43 for n in numbers))
+            self.assertTrue(1 <= group["superbalota"] <= 16)
+            combos.add(tuple(numbers))
+        self.assertEqual(len(combos), 5)
+
+    def test_does_not_copy_latest_draw(self):
+        result = predict_groups(self.draws, kind="all")
+        latest = tuple(sorted(result["stats"]["latest"]["numbers"]))
+        for group in result["groups"]:
+            self.assertNotEqual(tuple(group["numbers"]), latest)
+
+
+if __name__ == "__main__":
+    unittest.main()
