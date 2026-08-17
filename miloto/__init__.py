@@ -1,6 +1,6 @@
 """Predictor estadístico de combinaciones para MiLoto (Baloto Colombia)."""
 
-__version__ = "1.0.0"
+__version__ = "1.1.0"
 
 POOL_MIN = 1
 POOL_MAX = 39

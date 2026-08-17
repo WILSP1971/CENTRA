@@ -44,6 +44,26 @@ def parse_spanish_date(text: str) -> date:
     return date(year, month, day)
 
 
+MONTH_NAMES = {number: name for name, number in MONTHS.items()}
+WEEKDAYS = (
+    "lunes",
+    "martes",
+    "miércoles",
+    "jueves",
+    "viernes",
+    "sábado",
+    "domingo",
+)
+
+
+def format_iso_date_es(iso_date: str) -> str:
+    parsed = date.fromisoformat(iso_date)
+    return (
+        f"{WEEKDAYS[parsed.weekday()]} {parsed.day} de "
+        f"{MONTH_NAMES[parsed.month]} de {parsed.year}"
+    )
+
+
 def parse_results_page(html: str) -> dict[str, Any]:
     """Extrae sorteos y metadatos de paginación de una página de resultados."""
     page_match = PAGE_RE.search(html)

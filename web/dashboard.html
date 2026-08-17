@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MiLoto — 5 grupos candidatos</title>
+  <style>
+    :root {
+      --bg: #070b16;
+      --panel: #10182b;
+      --panel-2: #16203a;
+      --line: rgba(255,255,255,.08);
+      --text: #f4f7ff;
+      --muted: #93a0c2;
+      --gold: #ffd44a;
+      --pink: #ff2d55;
+      --cyan: #3ec6ff;
+      --green: #3ee0a3;
+      --violet: #b08cff;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; min-height: 100%; }
+    body {
+      font-family: "Segoe UI", "Trebuchet MS", sans-serif;
+      color: var(--text);
+      background:
+        radial-gradient(1200px 500px at 10% -10%, rgba(255,45,85,.25), transparent 50%),
+        radial-gradient(900px 400px at 100% 0%, rgba(62,198,255,.18), transparent 45%),
+        var(--bg);
+    }
+    .wrap { max-width: 1180px; margin: 0 auto; padding: 28px 20px 64px; }
+    header { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; align-items: flex-start; }
+    .eyebrow { letter-spacing: .18em; text-transform: uppercase; color: var(--gold); font-size: 12px; font-weight: 700; }
+    h1 { margin: 6px 0 8px; font-size: 34px; }
+    .lede { color: var(--muted); max-width: 620px; line-height: 1.5; }
+    .actions { display: flex; gap: 10px; flex-wrap: wrap; }
+    button, .ghost {
+      border: 0; border-radius: 999px; padding: 12px 18px; font-weight: 700; cursor: pointer;
+      font-size: 14px; text-decoration: none; display: inline-flex; align-items: center; gap: 8px;
+    }
+    button { background: linear-gradient(180deg, #ff4d6d, var(--pink)); color: white; box-shadow: 0 8px 24px rgba(255,45,85,.35); }
+    button:disabled { opacity: .6; cursor: wait; }
+    .ghost { background: rgba(255,255,255,.06); color: var(--text); border: 1px solid var(--line); }
+    .status { margin-top: 18px; padding: 12px 16px; border-radius: 14px; background: rgba(62,224,163,.12); color: #d9ffe8; }
+    .status.warn { background: rgba(255,212,74,.12); color: #ffe9a8; }
+    .status.error { background: rgba(255,45,85,.14); color: #ffd0d8; }
+    .hero, .card, .chart, .grid-card {
+      background: linear-gradient(180deg, rgba(255,255,255,.04), transparent 40%), var(--panel);
+      border: 1px solid var(--line); border-radius: 24px;
+    }
+    .hero { margin-top: 22px; padding: 22px; display: grid; grid-template-columns: 1.1fr .9fr; gap: 18px; }
+    .kicker { color: var(--muted); font-size: 13px; }
+    .balls { display: flex; gap: 10px; flex-wrap: wrap; margin: 14px 0; }
+    .ball {
+      width: 62px; height: 62px; border-radius: 50%; display: grid; place-items: center;
+      font-weight: 900; font-size: 22px; color: #2a1c00;
+      background: radial-gradient(circle at 30% 28%, #fff3b0, var(--gold) 42%, #d49a00);
+      box-shadow: inset 0 -8px 12px rgba(0,0,0,.18), 0 10px 18px rgba(0,0,0,.28);
+    }
+    .ball.red {
+      color: white;
+      background: radial-gradient(circle at 30% 28%, #ff8aa0, var(--pink) 46%, #a80d2e);
+    }
+    .meta { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .stat { background: var(--panel-2); border-radius: 16px; padding: 14px; }
+    .stat b { display: block; font-size: 22px; margin-top: 4px; }
+    .groups { margin-top: 22px; display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
+    .card { padding: 18px; position: relative; overflow: hidden; }
+    .card h2 { margin: 0 0 6px; font-size: 18px; }
+    .reason { color: var(--muted); min-height: 44px; font-size: 14px; line-height: 1.45; }
+    .tag { font-size: 11px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }
+    .c1 .tag { color: var(--gold); } .c2 .tag { color: var(--violet); }
+    .c3 .tag { color: var(--cyan); } .c4 .tag { color: var(--green); }
+    .c5 .tag { color: var(--pink); }
+    .highlights { margin: 10px 0 0; padding-left: 18px; color: #c9d4f5; font-size: 13px; }
+    .section { margin-top: 28px; }
+    .section h3 { margin: 0 0 12px; }
+    .chart { padding: 16px; }
+    .bars { display: grid; grid-template-columns: repeat(39, 1fr); gap: 4px; align-items: end; height: 140px; }
+    .bar { background: rgba(62,198,255,.25); border-radius: 6px 6px 2px 2px; position: relative; min-height: 4px; }
+    .bar.hot { background: var(--gold); }
+    .bar.overdue { background: var(--violet); }
+    .bar.in-group { outline: 2px solid var(--cyan); }
+    .labels { display: grid; grid-template-columns: repeat(39, 1fr); gap: 4px; margin-top: 6px; color: var(--muted); font-size: 9px; text-align: center; }
+    .matrix { display: grid; grid-template-columns: repeat(13, 1fr); gap: 8px; }
+    .cell {
+      aspect-ratio: 1; border-radius: 12px; display: grid; place-items: center; font-weight: 800;
+      background: var(--panel-2); color: #d5def6; border: 1px solid var(--line);
+    }
+    .cell.pick { background: var(--gold); color: #2a1c00; }
+    .cell.last { background: var(--pink); color: white; }
+    footer { margin-top: 28px; color: var(--muted); font-size: 13px; line-height: 1.55; }
+    @media (max-width: 800px) {
+      .hero, .meta { grid-template-columns: 1fr; }
+      h1 { font-size: 26px; }
+      .ball { width: 52px; height: 52px; font-size: 18px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <div class="eyebrow">CENTRA · MiLoto</div>
+        <h1>5 grupos candidatos</h1>
+        <p class="lede">Cada vez que ejecutas esta app se consulta el histórico oficial, se incorpora el último sorteo y se recalculan las combinaciones.</p>
+      </div>
+      <div class="actions">
+        <button id="refresh" type="button">Actualizar desde baloto.com</button>
+        <a class="ghost" href="https://www.baloto.com/miloto/resultados/" target="_blank" rel="noreferrer">Ver resultados oficiales</a>
+      </div>
+    </header>
+    <div id="status" class="status">Cargando…</div>
+    <section class="hero">
+      <div>
+        <div class="kicker" id="last-label">Último sorteo</div>
+        <div class="balls" id="last-balls"></div>
+        <div class="kicker" id="source-label"></div>
+      </div>
+      <div class="meta">
+        <div class="stat">Sorteos en archivo<b id="draw-count">—</b></div>
+        <div class="stat">Suma media histórica<b id="sum-mean">—</b></div>
+        <div class="stat">Calientes<b id="hot">—</b></div>
+        <div class="stat">Atrasados<b id="overdue">—</b></div>
+      </div>
+    </section>
+    <section class="groups" id="groups"></section>
+    <section class="section">
+      <h3>Cobertura de los 5 grupos (1–39)</h3>
+      <div class="grid-card" style="padding:16px">
+        <div class="matrix" id="matrix"></div>
+      </div>
+    </section>
+    <section class="section">
+      <h3>Frecuencia histórica</h3>
+      <div class="chart">
+        <div class="bars" id="bars"></div>
+        <div class="labels" id="bar-labels"></div>
+      </div>
+    </section>
+    <footer id="disclaimer"></footer>
+  </div>
+  <script>
+    const PAYLOAD = {"disclaimer": "MiLoto es un juego de azar. Estas combinaciones son un análisis estadístico del histórico, no una predicción segura ni un consejo de apuesta.", "analysis": {"draws": 589, "last_draw_id": 589, "last_date": "2026-08-14", "last_numbers": [3, 7, 10, 19, 21], "hot": [3, 13, 37, 10, 35, 8, 26, 34], "overdue": [5, 20, 23, 26, 36, 9, 12, 39], "sum_mean": 99.08, "last_date_es": "viernes 14 de agosto de 2026"}, "groups": [{"id": 1, "name": "calientes", "title": "Calientes históricos", "reason": "Números con más apariciones y mayor media móvil en todo el archivo.", "numbers": [3, 13, 18, 21, 34], "score": 0.6527, "shape": 0.9626, "highlights": ["03: 99 apariciones históricas", "13: 88 apariciones históricas", "18: 76 apariciones históricas", "21: 80 apariciones históricas", "34: 84 apariciones históricas"]}, {"id": 2, "name": "atrasados", "title": "Atrasados / due", "reason": "Números que llevan más sorteos sin salir de lo que marca su intervalo medio.", "numbers": [5, 12, 23, 26, 35], "score": 0.5744, "shape": 0.9922, "highlights": ["05: 30 sorteos sin salir (media 7.3)", "12: 13 sorteos sin salir (media 8.2)", "23: 18 sorteos sin salir (media 7.5)", "26: 16 sorteos sin salir (media 6.9)", "35: 10 sorteos sin salir (media 6.8)"]}, {"id": 3, "name": "ensamble", "title": "Ensamble equilibrado", "reason": "Mezcla frecuencia, recencia, atraso y forma típica (suma, pares/impares, altos/bajos).", "numbers": [2, 13, 17, 33, 37], "score": 0.5022, "shape": 0.939, "highlights": ["02: freq 75, atraso 0.40x, reciente 5", "13: freq 88, atraso 0.15x, reciente 9", "17: freq 81, atraso 0.28x, reciente 7", "33: freq 75, atraso 0.26x, reciente 7", "37: freq 87, atraso 0.75x, reciente 4"]}, {"id": 4, "name": "tendencia", "title": "Tendencia reciente", "reason": "Peso fuerte en los últimos 40 sorteos y en lo que suele seguir al último resultado.", "numbers": [8, 13, 19, 29, 32], "score": 0.5314, "shape": 0.9922, "highlights": ["08: 4 veces en los últimos 40 sorteos", "13: 9 veces en los últimos 40 sorteos", "19: 6 veces en los últimos 40 sorteos", "29: 7 veces en los últimos 40 sorteos", "32: 11 veces en los últimos 40 sorteos"]}, {"id": 5, "name": "afinidad", "title": "Afinidad de parejas", "reason": "Números que históricamente salen juntos y con el último sorteo, sin copiarlo.", "numbers": [1, 15, 28, 35, 38], "score": 0.4792, "shape": 0.9259, "highlights": ["01: atraso 0.67x y afinidad con el último sorteo", "15: atraso 1.08x y afinidad con el último sorteo", "28: atraso 0.72x y afinidad con el último sorteo", "35: atraso 1.48x y afinidad con el último sorteo", "38: atraso 0.67x y afinidad con el último sorteo"]}], "frequencies": [{"number": 1, "count": 78, "gap": 5, "overdue": 0.67, "recent": 5}, {"number": 2, "count": 75, "gap": 3, "overdue": 0.4, "recent": 5}, {"number": 3, "count": 99, "gap": 0, "overdue": 0.0, "recent": 5}, {"number": 4, "count": 72, "gap": 4, "overdue": 0.49, "recent": 6}, {"number": 5, "count": 77, "gap": 30, "overdue": 4.0, "recent": 1}, {"number": 6, "count": 77, "gap": 2, "overdue": 0.26, "recent": 5}, {"number": 7, "count": 72, "gap": 0, "overdue": 0.0, "recent": 4}, {"number": 8, "count": 85, "gap": 3, "overdue": 0.43, "recent": 4}, {"number": 9, "count": 63, "gap": 15, "overdue": 1.63, "recent": 2}, {"number": 10, "count": 86, "gap": 0, "overdue": 0.0, "recent": 5}, {"number": 11, "count": 71, "gap": 8, "overdue": 0.97, "recent": 4}, {"number": 12, "count": 71, "gap": 13, "overdue": 1.59, "recent": 4}, {"number": 13, "count": 88, "gap": 1, "overdue": 0.15, "recent": 9}, {"number": 14, "count": 66, "gap": 3, "overdue": 0.34, "recent": 4}, {"number": 15, "count": 78, "gap": 8, "overdue": 1.08, "recent": 4}, {"number": 16, "count": 71, "gap": 12, "overdue": 1.46, "recent": 6}, {"number": 17, "count": 81, "gap": 2, "overdue": 0.28, "recent": 7}, {"number": 18, "count": 76, "gap": 1, "overdue": 0.13, "recent": 9}, {"number": 19, "count": 76, "gap": 0, "overdue": 0.0, "recent": 6}, {"number": 20, "count": 65, "gap": 27, "overdue": 3.14, "recent": 1}, {"number": 21, "count": 80, "gap": 0, "overdue": 0.0, "recent": 8}, {"number": 22, "count": 71, "gap": 1, "overdue": 0.12, "recent": 7}, {"number": 23, "count": 75, "gap": 18, "overdue": 2.4, "recent": 2}, {"number": 24, "count": 70, "gap": 1, "overdue": 0.12, "recent": 2}, {"number": 25, "count": 78, "gap": 4, "overdue": 0.53, "recent": 5}, {"number": 26, "count": 84, "gap": 16, "overdue": 2.33, "recent": 4}, {"number": 27, "count": 70, "gap": 10, "overdue": 1.22, "recent": 6}, {"number": 28, "count": 71, "gap": 6, "overdue": 0.72, "recent": 6}, {"number": 29, "count": 73, "gap": 3, "overdue": 0.38, "recent": 7}, {"number": 30, "count": 71, "gap": 6, "overdue": 0.73, "recent": 7}, {"number": 31, "count": 64, "gap": 5, "overdue": 0.56, "recent": 4}, {"number": 32, "count": 66, "gap": 12, "overdue": 1.35, "recent": 11}, {"number": 33, "count": 75, "gap": 2, "overdue": 0.26, "recent": 7}, {"number": 34, "count": 84, "gap": 1, "overdue": 0.14, "recent": 7}, {"number": 35, "count": 86, "gap": 10, "overdue": 1.48, "recent": 4}, {"number": 36, "count": 67, "gap": 17, "overdue": 1.99, "recent": 5}, {"number": 37, "count": 87, "gap": 5, "overdue": 0.75, "recent": 4}, {"number": 38, "count": 79, "gap": 5, "overdue": 0.67, "recent": 5}, {"number": 39, "count": 67, "gap": 13, "overdue": 1.55, "recent": 3}], "pool": [1, 39], "source_url": "https://www.baloto.com/miloto/resultados/", "fetched_at": "2026-08-17T17:06:28+00:00", "fetched_at_es": "17/08/2026 17:06:28", "new_draw_ids": [], "fetch_error": null, "warning": false, "status": "Consulta a baloto.com completada. El último sorteo ya estaba en el archivo; los 5 grupos se recalcularon con ese resultado."};
+
+    const $ = (id) => document.getElementById(id);
+
+    function pad(n) { return String(n).padStart(2, "0"); }
+
+    function balls(numbers, red) {
+      return numbers.map(n => `<span class="ball ${red ? "red" : ""}">${pad(n)}</span>`).join("");
+    }
+
+    function render(data) {
+      const a = data.analysis;
+      const status = $("status");
+      status.className = "status" + (data.fetch_error ? " error" : data.warning ? " warn" : "");
+      status.textContent = data.status;
+      $("last-label").textContent = `Último sorteo #${a.last_draw_id} · ${a.last_date_es}`;
+      $("last-balls").innerHTML = balls(a.last_numbers, true);
+      $("source-label").textContent = `Consultado: ${data.fetched_at_es} · ${data.source_url}`;
+      $("draw-count").textContent = a.draws;
+      $("sum-mean").textContent = a.sum_mean;
+      $("hot").textContent = a.hot.map(pad).join("  ");
+      $("overdue").textContent = a.overdue.map(pad).join("  ");
+      $("disclaimer").textContent = data.disclaimer;
+      $("groups").innerHTML = data.groups.map(group => `
+        <article class="card c${group.id}">
+          <div class="tag">Grupo ${group.id} · ${group.title}</div>
+          <h2>${group.numbers.map(pad).join(" - ")}</h2>
+          <div class="balls">${balls(group.numbers, false)}</div>
+          <p class="reason">${group.reason}</p>
+          <ul class="highlights">${group.highlights.map(item => `<li>${item}</li>`).join("")}</ul>
+        </article>
+      `).join("");
+
+      const picked = new Set(data.groups.flatMap(g => g.numbers));
+      const last = new Set(a.last_numbers);
+      $("matrix").innerHTML = Array.from({length: 39}, (_, i) => i + 1).map(n => {
+        const cls = last.has(n) ? "last" : picked.has(n) ? "pick" : "";
+        return `<div class="cell ${cls}">${pad(n)}</div>`;
+      }).join("");
+
+      const maxFreq = Math.max(...data.frequencies.map(item => item.count), 1);
+      const hotSet = new Set(a.hot);
+      const overdueSet = new Set(a.overdue);
+      $("bars").innerHTML = data.frequencies.map(item => {
+        const height = Math.max(6, Math.round(100 * item.count / maxFreq));
+        const cls = [
+          hotSet.has(item.number) ? "hot" : "",
+          overdueSet.has(item.number) ? "overdue" : "",
+          picked.has(item.number) ? "in-group" : "",
+        ].filter(Boolean).join(" ");
+        return `<div class="bar ${cls}" style="height:${height}%" title="${pad(item.number)}: ${item.count}"></div>`;
+      }).join("");
+      $("bar-labels").innerHTML = data.frequencies.map(item => `<span>${item.number}</span>`).join("");
+    }
+
+    async function refresh() {
+      const button = $("refresh");
+      if (location.protocol === "file:") {
+        $("status").className = "status warn";
+        $("status").textContent = "Abre app.py desde VS Code para consultar baloto.com y recalcular. Este HTML estático no puede actualizarse solo.";
+        return;
+      }
+      button.disabled = true;
+      button.textContent = "Consultando último sorteo…";
+      try {
+        const response = await fetch("/api/refresh", { cache: "no-store" });
+        if (!response.ok) throw new Error("No se pudo actualizar");
+        render(await response.json());
+      } catch (error) {
+        $("status").className = "status error";
+        $("status").textContent = "Error al actualizar: " + error.message;
+      } finally {
+        button.disabled = false;
+        button.textContent = "Actualizar desde baloto.com";
+      }
+    }
+
+    $("refresh").addEventListener("click", refresh);
+    if (PAYLOAD) render(PAYLOAD);
+  </script>
+</body>
+</html>

@@ -8,6 +8,7 @@ import sys
 from pathlib import Path
 
 from miloto import RESULTS_URL, __version__
+from miloto.dashboard import DEFAULT_HTML, DashboardState, serve_dashboard
 from miloto.predictor import backtest, predict_groups
 from miloto.scraper import load_draws, save_draws, scrape_history
 from miloto.stats import compute_stats, describe_number, overdue_scores
@@ -41,6 +42,28 @@ def main(argv: list[str] | None = None) -> int:
     backtest_cmd.add_argument("--min-history", type=int, default=180)
     backtest_cmd.add_argument("--seed", type=int, default=20260817)
 
+    dash_cmd = sub.add_parser(
+        "dashboard",
+        help="Consulta el último sorteo, recalcula los grupos y abre el HTML",
+    )
+    dash_cmd.add_argument("--data", default=str(DEFAULT_DATA))
+    dash_cmd.add_argument("--html", default=str(DEFAULT_HTML))
+    dash_cmd.add_argument("--url", default=RESULTS_URL)
+    dash_cmd.add_argument("--seed", type=int, default=20260817)
+    dash_cmd.add_argument("--host", default="127.0.0.1")
+    dash_cmd.add_argument("--port", type=int, default=8765)
+    dash_cmd.add_argument("--no-browser", action="store_true")
+    dash_cmd.add_argument(
+        "--offline",
+        action="store_true",
+        help="No consulta baloto.com; usa el histórico local",
+    )
+    dash_cmd.add_argument(
+        "--no-serve",
+        action="store_true",
+        help="Solo genera web/dashboard.html y termina",
+    )
+
     args = parser.parse_args(argv)
     if args.command == "fetch":
         return _cmd_fetch(args)
@@ -50,6 +73,8 @@ def main(argv: list[str] | None = None) -> int:
         return _cmd_predict(args)
     if args.command == "backtest":
         return _cmd_backtest(args)
+    if args.command == "dashboard":
+        return _cmd_dashboard(args)
     parser.error(f"Comando no soportado: {args.command}")
     return 2
 
@@ -130,6 +155,41 @@ def _cmd_backtest(args: argparse.Namespace) -> int:
         "en cada sorteo. Un juego justo debería parecerse al azar; si el "
         "modelo no lo supera de forma clara, confirma que no hay señal fuerte."
     )
+    return 0
+
+
+def _cmd_dashboard(args: argparse.Namespace) -> int:
+    state = DashboardState(
+        data_path=Path(args.data),
+        html_path=Path(args.html),
+        seed=args.seed,
+        source_url=args.url,
+    )
+    print("Consultando el último sorteo en baloto.com..." if not args.offline else "Usando histórico local...", file=sys.stderr)
+    payload = state.refresh(fetch=not args.offline)
+    analysis = payload["analysis"]
+    print(payload["status"])
+    print(
+        f"Último sorteo: #{analysis['last_draw_id']} {analysis['last_date_es']} "
+        f"→ {format_numbers(analysis['last_numbers'])}"
+    )
+    for group in payload["groups"]:
+        print(f"  Grupo {group['id']}: {format_numbers(group['numbers'])}  ({group['title']})")
+    print(f"HTML: {state.html_path}")
+    if args.no_serve:
+        return 0
+    httpd = serve_dashboard(
+        host=args.host,
+        port=args.port,
+        open_browser=not args.no_browser,
+        state=state,
+    )
+    print("Ctrl+C para detener el servidor.", file=sys.stderr)
+    try:
+        httpd.serve_forever()
+    except KeyboardInterrupt:
+        print("\nServidor detenido.", file=sys.stderr)
+        httpd.shutdown()
     return 0
 
 
