@@ -28,16 +28,22 @@ def _ball(number: int, kind: str = "yellow") -> str:
     return f'<span class="{css}">{int(number):02d}</span>'
 
 
-def _freq_bars(freq: dict[int, int], maximum: int, limit: int) -> str:
+def _heat_grid(freq: dict[int, int], limit: int, accent: str = "yellow") -> str:
     peak = max((freq.get(n, 0) for n in range(1, limit + 1)), default=1) or 1
     cells = []
     for number in range(1, limit + 1):
         count = int(freq.get(number, 0))
-        height = max(6, round(100 * count / peak))
+        intensity = 0.12 + 0.88 * (count / peak)
+        if accent == "red":
+            bg = f"rgba(222,32,39,{intensity:.2f})"
+            fg = "#fff" if intensity > 0.45 else "#ffd9dc"
+        else:
+            bg = f"rgba(255,242,0,{intensity:.2f})"
+            fg = "#0c2577" if intensity > 0.35 else "#d7e3ff"
         cells.append(
-            f'<div class="bar" title="#{number:02d}: {count} veces">'
-            f'<div class="fill" style="height:{height}%"></div>'
-            f'<span>{number:02d}</span></div>'
+            f'<div class="heat" style="background:{bg};color:{fg}" '
+            f'title="#{number:02d}: {count} veces">'
+            f"<strong>{number:02d}</strong><small>{count}</small></div>"
         )
     return "".join(cells)
 
@@ -63,6 +69,7 @@ def _group_cards(groups: list[dict[str, Any]]) -> str:
     for group, (accent, ink) in zip(groups, GROUP_COLORS):
         balls = "".join(_ball(n) for n in group["numbers"])
         super_ball = _ball(group["superbalota"], "red")
+        line = " - ".join(f"{n:02d}" for n in group["numbers"]) + f" ★ {group['superbalota']:02d}"
         cards.append(
             f"""
             <article class="card" style="--accent:{accent};--ink:{ink}">
@@ -70,6 +77,7 @@ def _group_cards(groups: list[dict[str, Any]]) -> str:
               <h2>{html.escape(group['name'])}</h2>
               <p class="subtitle">{html.escape(group['subtitle'])}</p>
               <div class="ticket">{balls}{super_ball}</div>
+              <button class="copy" data-line="{html.escape(line)}" type="button">Copiar jugada</button>
               <div class="meta">
                 <span>Fuerza {group['strength']}</span>
                 <span>Equilibrio {group['balance']}</span>
@@ -196,8 +204,19 @@ def render_html(history: dict[str, Any], prediction: dict[str, Any]) -> str:
     }}
     .card h2 {{ margin: 6px 0 4px; }}
     .subtitle {{ color: var(--muted); margin-top: 0; }}
-    .card .ticket {{ margin: 16px 0; }}
+    .card .ticket {{ margin: 16px 0 10px; }}
     .card .ball {{ width: 46px; height: 46px; }}
+    .copy {{
+      background: transparent;
+      color: var(--accent);
+      border: 1px solid var(--accent);
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-weight: 700;
+      cursor: pointer;
+      margin-bottom: 12px;
+    }}
+    .copy:hover {{ background: var(--accent); color: var(--ink); }}
     .meta {{
       display: flex; flex-wrap: wrap; gap: 8px;
       margin-bottom: 10px;
@@ -215,34 +234,23 @@ def render_html(history: dict[str, Any], prediction: dict[str, Any]) -> str:
       grid-template-columns: 1.2fr .8fr;
       gap: 18px;
     }}
-    .bars {{
+    .heats {{
       display: grid;
-      grid-template-columns: repeat(43, 1fr);
-      gap: 3px;
-      height: 160px;
-      align-items: end;
-      padding: 8px 0 28px;
+      grid-template-columns: repeat(auto-fill, minmax(42px, 1fr));
+      gap: 6px;
+      margin-top: 12px;
     }}
-    .bar {{
-      height: 100%;
+    .heat {{
+      border-radius: 10px;
+      min-height: 48px;
       display: flex;
       flex-direction: column;
-      justify-content: flex-end;
       align-items: center;
-      position: relative;
+      justify-content: center;
+      font-size: 13px;
+      border: 1px solid rgba(255,255,255,.08);
     }}
-    .fill {{
-      width: 100%;
-      background: linear-gradient(180deg, #fff200, #0c2577);
-      border-radius: 4px 4px 0 0;
-      min-height: 4px;
-    }}
-    .bar span {{
-      position: absolute;
-      bottom: -22px;
-      font-size: 8px;
-      color: var(--muted);
-    }}
+    .heat small {{ font-size: 10px; opacity: .8; }}
     table {{ width: 100%; border-collapse: collapse; }}
     th, td {{ text-align: left; padding: 10px 8px; border-bottom: 1px solid rgba(255,255,255,.08); }}
     th {{ color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .06em; }}
@@ -258,7 +266,6 @@ def render_html(history: dict[str, Any], prediction: dict[str, Any]) -> str:
     footer {{ margin-top: 18px; color: var(--muted); font-size: 13px; }}
     @media (max-width: 800px) {{
       header, .stats {{ grid-template-columns: 1fr; }}
-      .bars {{ grid-template-columns: repeat(22, 1fr); height: 220px; }}
     }}
   </style>
 </head>
@@ -288,7 +295,9 @@ def render_html(history: dict[str, Any], prediction: dict[str, Any]) -> str:
     <section class="stats">
       <div class="panel">
         <h3>Frecuencia de balotas (1–{MAIN_MAX})</h3>
-        <div class="bars">{_freq_bars(stats['freq'], MAIN_MAX, MAIN_MAX)}</div>
+        <div class="heats">{_heat_grid(stats['freq'], MAIN_MAX)}</div>
+        <h3 style="margin-top:22px">Superbalota (1–{SUPER_MAX})</h3>
+        <div class="heats">{_heat_grid(stats['super_freq'], SUPER_MAX, 'red')}</div>
       </div>
       <div class="panel">
         <h3>Lectura del histórico</h3>
@@ -318,6 +327,20 @@ def render_html(history: dict[str, Any], prediction: dict[str, Any]) -> str:
       · Superbalota analizada del {SUPER_MIN} al {SUPER_MAX} · Balotas principales {MAIN_MIN}–{MAIN_MAX}
     </footer>
   </div>
+  <script>
+    document.querySelectorAll(".copy").forEach((button) => {{
+      button.addEventListener("click", async () => {{
+        const line = button.getAttribute("data-line") || "";
+        try {{
+          await navigator.clipboard.writeText(line);
+          button.textContent = "Copiado";
+          setTimeout(() => button.textContent = "Copiar jugada", 1400);
+        }} catch (err) {{
+          button.textContent = line;
+        }}
+      }});
+    }});
+  </script>
 </body>
 </html>
 """
@@ -327,5 +350,9 @@ def write_and_open(history: dict[str, Any], prediction: dict[str, Any], path: Pa
     report_path = path or default_report_path()
     report_path.parent.mkdir(parents=True, exist_ok=True)
     report_path.write_text(render_html(history, prediction), encoding="utf-8")
-    webbrowser.open(report_path.resolve().as_uri())
+    uri = report_path.resolve().as_uri()
+    try:
+        webbrowser.open(uri)
+    except Exception as exc:  # pragma: no cover - depende del entorno gráfico
+        print(f"No se pudo abrir el navegador ({exc}). Abra: {report_path}")
     return report_path

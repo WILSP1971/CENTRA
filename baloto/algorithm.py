@@ -223,12 +223,12 @@ def _pick_from_ranking(
     return fallback
 
 
-def _score_super(
+def _rank_super(
     stats: dict[str, Any],
     freq_w: float,
     recency_w: float,
     gap_w: float,
-) -> int:
+) -> list[int]:
     freq_n = _normalize(
         {n: float(stats["super_freq"].get(n, 0)) for n in range(SUPER_MIN, SUPER_MAX + 1)}
     )
@@ -239,7 +239,7 @@ def _score_super(
         {n: float(stats["super_gap"].get(n, 0)) for n in range(SUPER_MIN, SUPER_MAX + 1)}
     )
     last_super = int(stats["latest"]["superbalota"])
-    ranked = sorted(
+    return sorted(
         range(SUPER_MIN, SUPER_MAX + 1),
         key=lambda n: (
             freq_w * freq_n[n] + recency_w * rec_n[n] + gap_w * gap_n[n],
@@ -248,7 +248,23 @@ def _score_super(
         ),
         reverse=True,
     )
-    return ranked[0] if ranked[0] != last_super or len(ranked) == 1 else ranked[1]
+
+
+def _score_super(
+    stats: dict[str, Any],
+    freq_w: float,
+    recency_w: float,
+    gap_w: float,
+    exclude: set[int] | None = None,
+) -> int:
+    last_super = int(stats["latest"]["superbalota"])
+    ranked = _rank_super(stats, freq_w, recency_w, gap_w)
+    blocked = set(exclude or ())
+    blocked.add(last_super)
+    for number in ranked:
+        if number not in blocked:
+            return number
+    return ranked[0]
 
 
 def _pair_boost(selected: list[int], pairs: dict[tuple[int, int], int], number: int) -> float:
@@ -413,6 +429,18 @@ def predict_groups(draws: list[dict[str, Any]], kind: str = "baloto") -> dict[st
             "superbalota": _score_super(stats, 0.4, 0.35, 0.25),
         }
     )
+
+    used_supers: set[int] = set()
+    super_weights = [
+        (0.7, 0.2, 0.1),
+        (0.25, 0.65, 0.1),
+        (0.15, 0.15, 0.7),
+        (0.4, 0.3, 0.3),
+        (0.4, 0.35, 0.25),
+    ]
+    for spec, weights in zip(groups_spec, super_weights):
+        spec["superbalota"] = _score_super(stats, *weights, exclude=used_supers)
+        used_supers.add(spec["superbalota"])
 
     groups = []
     for spec in groups_spec:

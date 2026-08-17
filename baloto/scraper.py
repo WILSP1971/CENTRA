@@ -175,7 +175,11 @@ def merge_draws(*groups: list[dict[str, Any]]) -> list[dict[str, Any]]:
             merged[_draw_key(draw)] = draw
     return sorted(
         merged.values(),
-        key=lambda item: (item.get("date") or "", item["id"], item["kind"]),
+        key=lambda item: (
+            item.get("date") or "",
+            item["id"],
+            1 if item.get("kind") == "baloto" else 0,
+        ),
         reverse=True,
     )
 

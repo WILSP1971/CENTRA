@@ -56,6 +56,8 @@ class PredictorTests(unittest.TestCase):
             self.assertTrue(1 <= group["superbalota"] <= 16)
             combos.add(tuple(numbers))
         self.assertEqual(len(combos), 5)
+        supers = {group["superbalota"] for group in result["groups"]}
+        self.assertEqual(len(supers), 5)
 
     def test_does_not_copy_latest_draw(self):
         result = predict_groups(self.draws, kind="all")
