@@ -1,6 +1,8 @@
-"""Algoritmo estadístico para proponer 5 grupos de Baloto.
+"""Algoritmo estadístico para proponer 5 grupos de Baloto y Revancha.
 
-Baloto: 5 números distintos del 1 al 43 + Superbalota del 1 al 16.
+Ambos sorteos usan las mismas reglas: 5 números distintos del 1 al 43
+más Superbalota del 1 al 16. El mismo modelo se aplica por separado a
+cada histórico (no se mezclan las urnas).
 
 No existe un método que gane de forma consistente un sorteo aleatorio.
 Este módulo combina señales empíricas del histórico oficial (frecuencia,
@@ -18,6 +20,8 @@ from typing import Any, Iterable
 MAIN_MIN, MAIN_MAX = 1, 43
 SUPER_MIN, SUPER_MAX = 1, 16
 PICKS = 5
+GAMES = ("baloto", "revancha")
+GAME_LABELS = {"baloto": "Baloto", "revancha": "Revancha"}
 
 # Vida media (en sorteos) para ponderar más los resultados recientes.
 RECENCY_HALFLIFE = 18.0
@@ -561,3 +565,8 @@ def predict_groups_light(draws: list[dict[str, Any]]) -> dict[str, Any]:
         }
     )
     return {"groups": groups}
+
+
+def predict_all(draws: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
+    """Aplica el mismo algoritmo a Baloto y a Revancha, cada uno con su histórico."""
+    return {kind: predict_groups(draws, kind=kind) for kind in GAMES}

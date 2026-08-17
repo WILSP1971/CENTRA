@@ -1,6 +1,6 @@
 import unittest
 
-from baloto.algorithm import predict_groups
+from baloto.algorithm import GAME_LABELS, GAMES, predict_all, predict_groups
 
 
 def fake_draw(draw_id: int, numbers, superbalota: int, kind: str = "baloto", day: int = 1):
@@ -64,6 +64,31 @@ class PredictorTests(unittest.TestCase):
         latest = tuple(sorted(result["stats"]["latest"]["numbers"]))
         for group in result["groups"]:
             self.assertNotEqual(tuple(group["numbers"]), latest)
+
+    def test_same_algorithm_for_both_games(self):
+        results = predict_all(self.draws)
+        self.assertEqual(tuple(results), GAMES)
+        names = None
+        for kind in GAMES:
+            prediction = results[kind]
+            self.assertEqual(prediction["kind"], kind)
+            self.assertEqual(len(prediction["groups"]), 5)
+            self.assertTrue(all(draw["kind"] == kind for draw in prediction["stats"]["recent"]))
+            group_names = [group["name"] for group in prediction["groups"]]
+            if names is None:
+                names = group_names
+            else:
+                self.assertEqual(group_names, names)
+            latest = tuple(sorted(prediction["stats"]["latest"]["numbers"]))
+            combos = {tuple(group["numbers"]) for group in prediction["groups"]}
+            self.assertEqual(len(combos), 5)
+            self.assertNotIn(latest, combos)
+            self.assertEqual(len({group["superbalota"] for group in prediction["groups"]}), 5)
+        self.assertNotEqual(
+            [tuple(g["numbers"]) for g in results["baloto"]["groups"]],
+            [tuple(g["numbers"]) for g in results["revancha"]["groups"]],
+        )
+        self.assertEqual(set(GAME_LABELS), set(GAMES))
 
 
 if __name__ == "__main__":

@@ -2,7 +2,7 @@
   "version": "2.0.0",
   "tasks": [
     {
-      "label": "Actualizar predicción Baloto",
+      "label": "Actualizar predicción Baloto y Revancha",
       "type": "shell",
       "command": "python",
       "args": ["${workspaceFolder}/main.py"],

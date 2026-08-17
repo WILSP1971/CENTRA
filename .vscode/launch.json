@@ -2,7 +2,7 @@
   "version": "0.2.0",
   "configurations": [
     {
-      "name": "Predecir Baloto",
+      "name": "Predecir Baloto y Revancha",
       "type": "debugpy",
       "request": "launch",
       "program": "${workspaceFolder}/main.py",

@@ -1,4 +1,4 @@
-"""Genera y abre el tablero HTML con los 5 grupos predichos."""
+"""Genera y abre el tablero HTML con los 5 grupos de Baloto y Revancha."""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from baloto.algorithm import MAIN_MAX, MAIN_MIN, SUPER_MAX, SUPER_MIN
+from baloto.algorithm import GAME_LABELS, GAMES, MAIN_MAX, MAIN_MIN, SUPER_MAX, SUPER_MIN
 
 GROUP_COLORS = [
     ("#fff200", "#0c2577"),
@@ -52,7 +52,7 @@ def _recent_rows(recent: list[dict[str, Any]]) -> str:
     rows = []
     for draw in recent:
         balls = "".join(_ball(n) for n in draw["numbers"]) + _ball(draw["superbalota"], "red")
-        kind = "Baloto" if draw.get("kind") == "baloto" else "Revancha"
+        kind = GAME_LABELS.get(draw.get("kind"), str(draw.get("kind") or ""))
         rows.append(
             "<tr>"
             f"<td>#{draw['id']}</td>"
@@ -64,7 +64,7 @@ def _recent_rows(recent: list[dict[str, Any]]) -> str:
     return "".join(rows)
 
 
-def _group_cards(groups: list[dict[str, Any]]) -> str:
+def _group_cards(groups: list[dict[str, Any]], game: str) -> str:
     cards = []
     for group, (accent, ink) in zip(groups, GROUP_COLORS):
         balls = "".join(_ball(n) for n in group["numbers"])
@@ -73,7 +73,7 @@ def _group_cards(groups: list[dict[str, Any]]) -> str:
         cards.append(
             f"""
             <article class="card" style="--accent:{accent};--ink:{ink}">
-              <div class="card-kicker">Grupo {group['id']}</div>
+              <div class="card-kicker">Grupo {group['id']} · {html.escape(GAME_LABELS[game])}</div>
               <h2>{html.escape(group['name'])}</h2>
               <p class="subtitle">{html.escape(group['subtitle'])}</p>
               <div class="ticket">{balls}{super_ball}</div>
@@ -91,30 +91,96 @@ def _group_cards(groups: list[dict[str, Any]]) -> str:
     return "".join(cards)
 
 
-def render_html(history: dict[str, Any], prediction: dict[str, Any]) -> str:
+def _backtest_html(backtest: dict[str, Any]) -> str:
+    if not backtest.get("samples"):
+        return "Sin muestra suficiente para evaluar."
+    return (
+        f"En los últimos {backtest['samples']} sorteos, cada boleto acertó "
+        f"<strong>{backtest['avg_hits_per_ticket']}</strong> números en promedio "
+        f"(azar esperado: {backtest['random_expected']}). "
+        f"El mejor de los 5 grupos promedió "
+        f"<strong>{backtest['best_ticket_avg']}</strong> aciertos."
+    )
+
+
+def _latest_panel(prediction: dict[str, Any], jackpot: str, kicker: str) -> str:
+    latest = prediction["stats"]["latest"]
+    balls = "".join(_ball(n) for n in latest["numbers"]) + _ball(latest["superbalota"], "red")
+    return f"""
+      <div class="panel">
+        <div class="last-label">{html.escape(kicker)} · sorteo #{latest['id']}</div>
+        <div class="last-title">{html.escape(str(latest.get('date_label') or latest.get('date') or ''))}</div>
+        <div class="ticket">{balls}</div>
+        <p class="jackpot">Acumulado ${html.escape(str(jackpot))} millones</p>
+      </div>
+    """
+
+
+def _game_panel(game: str, prediction: dict[str, Any], active: bool) -> str:
     stats = prediction["stats"]
-    latest = stats["latest"]
     profile = stats["profile"]
-    backtest = prediction.get("backtest") or {}
-    generated = datetime.now().strftime("%d/%m/%Y %H:%M:%S")
-    jackpot = history.get("jackpot") or "—"
-    next_draw = history.get("next_draw") or "Lunes, miércoles y sábados"
-    kind_label = "Baloto" if prediction.get("kind") == "baloto" else "Baloto + Revancha"
-
-    backtest_html = "Sin muestra suficiente para evaluar."
-    if backtest.get("samples"):
-        backtest_html = (
-            f"En los últimos {backtest['samples']} sorteos, cada boleto acertó "
-            f"<strong>{backtest['avg_hits_per_ticket']}</strong> números en promedio "
-            f"(azar esperado: {backtest['random_expected']}). "
-            f"El mejor de los 5 grupos promedió "
-            f"<strong>{backtest['best_ticket_avg']}</strong> aciertos."
-        )
-
     hot = " ".join(_ball(n) for n in stats["hot"][:8])
     cold = " ".join(_ball(n) for n in stats["cold"][:8])
-    latest_balls = "".join(_ball(n) for n in latest["numbers"]) + _ball(
-        latest["superbalota"], "red"
+    hidden = "" if active else " hidden"
+    label = GAME_LABELS[game]
+    return f"""
+    <section class="game-panel{hidden}" id="panel-{game}" data-game="{game}">
+      <section class="grid">
+        {_group_cards(prediction['groups'], game)}
+      </section>
+      <section class="stats">
+        <div class="panel">
+          <h3>Frecuencia {html.escape(label)} (1–{MAIN_MAX})</h3>
+          <div class="heats">{_heat_grid(stats['freq'], MAIN_MAX)}</div>
+          <h3 style="margin-top:22px">Superbalota (1–{SUPER_MAX})</h3>
+          <div class="heats">{_heat_grid(stats['super_freq'], SUPER_MAX, 'red')}</div>
+        </div>
+        <div class="panel">
+          <h3>Lectura del histórico {html.escape(label)}</h3>
+          <p>{stats['n']} sorteos analizados con el mismo modelo.</p>
+          <p>Calientes: {hot}</p>
+          <p>Atrasados: {cold}</p>
+          <p>Suma típica: {profile['sum_mean']:.1f} · Impares: {profile['odd_mean']:.1f} ·
+             Altos (≥22): {profile['high_mean']:.1f}</p>
+          <p>{_backtest_html(prediction.get('backtest') or {})}</p>
+        </div>
+      </section>
+      <section class="panel" style="margin-top:18px">
+        <h3>Sorteos recientes de {html.escape(label)}</h3>
+        <table>
+          <thead><tr><th>Sorteo</th><th>Fecha</th><th>Juego</th><th>Resultado</th></tr></thead>
+          <tbody>{_recent_rows(stats['recent'])}</tbody>
+        </table>
+      </section>
+    </section>
+    """
+
+
+def render_html(history: dict[str, Any], predictions: dict[str, Any]) -> str:
+    generated = datetime.now().strftime("%d/%m/%Y %H:%M:%S")
+    next_draw = history.get("next_draw") or "Lunes, miércoles y sábados"
+    jackpots = {
+        "baloto": history.get("jackpot") or "—",
+        "revancha": history.get("revancha_jackpot") or "—",
+    }
+    counts = " y ".join(
+        f"{predictions[kind]['stats']['n']} de {GAME_LABELS[kind]}" for kind in GAMES
+    )
+    tabs = "".join(
+        f'<button type="button" class="tab{" active" if kind == "baloto" else ""}" '
+        f'data-tab="{kind}">{GAME_LABELS[kind]} — 5 grupos</button>'
+        for kind in GAMES
+    )
+    latest_panels = "".join(
+        _latest_panel(
+            predictions[kind],
+            str(jackpots[kind]),
+            f"Último {GAME_LABELS[kind]}",
+        )
+        for kind in GAMES
+    )
+    game_panels = "".join(
+        _game_panel(kind, predictions[kind], active=(kind == "baloto")) for kind in GAMES
     )
 
     return f"""<!DOCTYPE html>
@@ -122,7 +188,7 @@ def render_html(history: dict[str, Any], prediction: dict[str, Any]) -> str:
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Predicción Baloto — 5 grupos</title>
+  <title>Predicción Baloto y Revancha — 5 grupos</title>
   <style>
     :root {{
       --navy: #071433;
@@ -143,13 +209,7 @@ def render_html(history: dict[str, Any], prediction: dict[str, Any]) -> str:
       min-height: 100vh;
     }}
     .wrap {{ width: min(1180px, 94vw); margin: 0 auto; padding: 32px 0 64px; }}
-    header {{
-      display: grid;
-      grid-template-columns: 1.3fr .7fr;
-      gap: 24px;
-      align-items: center;
-      margin-bottom: 28px;
-    }}
+    header {{ margin-bottom: 22px; }}
     .badge {{
       display: inline-block;
       background: var(--yellow);
@@ -162,7 +222,13 @@ def render_html(history: dict[str, Any], prediction: dict[str, Any]) -> str:
       text-transform: uppercase;
     }}
     h1 {{ font-size: clamp(28px, 5vw, 48px); margin: 12px 0 8px; }}
-    .lead {{ color: var(--muted); max-width: 62ch; line-height: 1.5; }}
+    .lead {{ color: var(--muted); max-width: 72ch; line-height: 1.5; }}
+    .latest-grid {{
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 18px;
+      margin: 22px 0;
+    }}
     .panel {{
       background: rgba(255,255,255,.06);
       border: 1px solid rgba(255,255,255,.12);
@@ -171,6 +237,7 @@ def render_html(history: dict[str, Any], prediction: dict[str, Any]) -> str:
     }}
     .last-label {{ color: var(--muted); font-size: 13px; text-transform: uppercase; letter-spacing: .08em; }}
     .last-title {{ margin: 6px 0 14px; font-size: 22px; }}
+    .jackpot {{ color: var(--yellow); font-weight: 700; margin: 12px 0 0; }}
     .ticket, .mini-balls {{ display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }}
     .ball {{
       width: 52px; height: 52px; border-radius: 50%;
@@ -184,11 +251,30 @@ def render_html(history: dict[str, Any], prediction: dict[str, Any]) -> str:
       background: radial-gradient(circle at 30% 30%, #ff8a8a 0%, #de2027 48%, #8f1014 100%);
     }}
     .mini-balls .ball {{ width: 34px; height: 34px; font-size: 13px; box-shadow: none; }}
+    .tabs {{
+      display: flex; gap: 10px; flex-wrap: wrap;
+      margin: 8px 0 18px;
+    }}
+    .tab {{
+      background: rgba(255,255,255,.06);
+      color: #d7e3ff;
+      border: 1px solid rgba(255,255,255,.16);
+      border-radius: 999px;
+      padding: 10px 18px;
+      font-weight: 800;
+      cursor: pointer;
+    }}
+    .tab.active {{
+      background: var(--yellow);
+      color: var(--blue);
+      border-color: var(--yellow);
+    }}
+    .game-panel.hidden {{ display: none; }}
     .grid {{
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
       gap: 18px;
-      margin: 28px 0;
+      margin: 0 0 28px;
     }}
     .card {{
       background: linear-gradient(180deg, rgba(255,255,255,.1), rgba(255,255,255,.04));
@@ -265,60 +351,34 @@ def render_html(history: dict[str, Any], prediction: dict[str, Any]) -> str:
     }}
     footer {{ margin-top: 18px; color: var(--muted); font-size: 13px; }}
     @media (max-width: 800px) {{
-      header, .stats {{ grid-template-columns: 1fr; }}
+      .latest-grid, .stats {{ grid-template-columns: 1fr; }}
     }}
   </style>
 </head>
 <body>
   <div class="wrap">
     <header>
-      <div>
-        <span class="badge">Actualizado desde baloto.com</span>
-        <h1>5 grupos posibles para el próximo Baloto</h1>
-        <p class="lead">
-          Análisis de {stats['n']} sorteos oficiales de {html.escape(kind_label)}.
-          Acumulado reportado: <strong>${html.escape(str(jackpot))} millones</strong>.
-          Próximo sorteo: {html.escape(str(next_draw))}.
-        </p>
-      </div>
-      <div class="panel">
-        <div class="last-label">Último sorteo #{latest['id']}</div>
-        <div class="last-title">{html.escape(str(latest.get('date_label') or latest.get('date') or ''))}</div>
-        <div class="ticket">{latest_balls}</div>
-      </div>
+      <span class="badge">Actualizado desde baloto.com</span>
+      <h1>5 grupos posibles para Baloto y Revancha</h1>
+      <p class="lead">
+        Mismo algoritmo sobre {html.escape(counts)}.
+        Próximo sorteo: {html.escape(str(next_draw))}.
+        Cada ejecución vuelve a leer el último resultado oficial.
+      </p>
     </header>
 
-    <section class="grid">
-      {_group_cards(prediction['groups'])}
-    </section>
+    <div class="latest-grid">
+      {latest_panels}
+    </div>
 
-    <section class="stats">
-      <div class="panel">
-        <h3>Frecuencia de balotas (1–{MAIN_MAX})</h3>
-        <div class="heats">{_heat_grid(stats['freq'], MAIN_MAX)}</div>
-        <h3 style="margin-top:22px">Superbalota (1–{SUPER_MAX})</h3>
-        <div class="heats">{_heat_grid(stats['super_freq'], SUPER_MAX, 'red')}</div>
-      </div>
-      <div class="panel">
-        <h3>Lectura del histórico</h3>
-        <p>Calientes: {hot}</p>
-        <p>Atrasados: {cold}</p>
-        <p>Suma típica: {profile['sum_mean']:.1f} · Impares: {profile['odd_mean']:.1f} ·
-           Altos (≥22): {profile['high_mean']:.1f}</p>
-        <p>{backtest_html}</p>
-      </div>
-    </section>
+    <div class="tabs" role="tablist">
+      {tabs}
+    </div>
 
-    <section class="panel" style="margin-top:18px">
-      <h3>Sorteos recientes usados por el modelo</h3>
-      <table>
-        <thead><tr><th>Sorteo</th><th>Fecha</th><th>Juego</th><th>Resultado</th></tr></thead>
-        <tbody>{_recent_rows(stats['recent'])}</tbody>
-      </table>
-    </section>
+    {game_panels}
 
     <div class="disclaimer">
-      <strong>Juego responsable.</strong> Baloto es un sorteo aleatorio. Ningún algoritmo puede
+      <strong>Juego responsable.</strong> Baloto y Revancha son sorteos aleatorios. Ningún algoritmo puede
       garantizar un premio: estas combinaciones son una lectura estadística del histórico oficial,
       útil para explorar patrones, no una predicción infalible. Prohibida la venta a menores de edad.
     </div>
@@ -328,6 +388,15 @@ def render_html(history: dict[str, Any], prediction: dict[str, Any]) -> str:
     </footer>
   </div>
   <script>
+    document.querySelectorAll(".tab").forEach((button) => {{
+      button.addEventListener("click", () => {{
+        const tab = button.getAttribute("data-tab");
+        document.querySelectorAll(".tab").forEach((item) => item.classList.toggle("active", item === button));
+        document.querySelectorAll(".game-panel").forEach((panel) => {{
+          panel.classList.toggle("hidden", panel.id !== "panel-" + tab);
+        }});
+      }});
+    }});
     document.querySelectorAll(".copy").forEach((button) => {{
       button.addEventListener("click", async () => {{
         const line = button.getAttribute("data-line") || "";
@@ -346,13 +415,19 @@ def render_html(history: dict[str, Any], prediction: dict[str, Any]) -> str:
 """
 
 
-def write_and_open(history: dict[str, Any], prediction: dict[str, Any], path: Path | None = None) -> Path:
+def write_and_open(
+    history: dict[str, Any],
+    predictions: dict[str, Any],
+    path: Path | None = None,
+    open_browser: bool = True,
+) -> Path:
     report_path = path or default_report_path()
     report_path.parent.mkdir(parents=True, exist_ok=True)
-    report_path.write_text(render_html(history, prediction), encoding="utf-8")
-    uri = report_path.resolve().as_uri()
-    try:
-        webbrowser.open(uri)
-    except Exception as exc:  # pragma: no cover - depende del entorno gráfico
-        print(f"No se pudo abrir el navegador ({exc}). Abra: {report_path}")
+    report_path.write_text(render_html(history, predictions), encoding="utf-8")
+    if open_browser:
+        uri = report_path.resolve().as_uri()
+        try:
+            webbrowser.open(uri)
+        except Exception as exc:  # pragma: no cover - depende del entorno gráfico
+            print(f"No se pudo abrir el navegador ({exc}). Abra: {report_path}")
     return report_path
